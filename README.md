@@ -4,7 +4,13 @@ Multi-agent automated code review system with AST security, complexity, and main
 
 ## Tech Stack
 
-Python 3.11 · FastAPI · AST · SQLite · Pydantic · Docker · GitHub Actions · pytest
+Python 3.11 · FastAPI · Python AST · JS/TS Static Analyzer · SARIF 2.1.0 · SQLite · Pydantic · Docker · GitHub Actions · pytest
+
+## Features
+
+- **Multi-Language Analysis:** Python AST (`SecurityAgent`, `ComplexityAgent`, `MaintainabilityAgent`) and JavaScript/TypeScript (`JSTSReviewAgent`) for XSS, `eval()`, and hardcoded credentials.
+- **SARIF 2.1.0 Export:** `POST /api/v1/review/sarif` outputs standard SARIF 2.1.0 JSON compatible with GitHub Code Scanning.
+- **Audit Persistence:** SQLite-backed review history (`GET /api/v1/reviews`).
 
 ## Architecture
 
