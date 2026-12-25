@@ -5,6 +5,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from src.agents import ReviewCoordinator
+from src.sarif import to_sarif
 from src.storage import ReviewAuditStore
 
 logging.basicConfig(level=logging.INFO)
@@ -23,6 +24,7 @@ def verify_token(x_api_key: str | None = Header(default=None)):
 class ReviewRequest(BaseModel):
     repo: str = Field(min_length=2, max_length=120)
     pr_id: str = Field(min_length=1, max_length=40)
+    language: str = Field(default="python", pattern="^(python|javascript|typescript)$")
     code: str = Field(min_length=1, max_length=50000)
 
 
@@ -38,9 +40,17 @@ def health():
 
 @app.post("/api/v1/review", dependencies=[Depends(verify_token)])
 def run_review(req: ReviewRequest):
-    report = coordinator.review(req.code)
-    review_id = store.save(req.repo, req.pr_id, report)
-    return {"review_id": review_id, **report}
+    report = coordinator.review(req.code, language=req.language)
+    payload = {k: v for k, v in report.items() if k != "finding_objects"}
+    review_id = store.save(req.repo, req.pr_id, payload)
+    return {"review_id": review_id, **payload}
+
+
+@app.post("/api/v1/review/sarif", dependencies=[Depends(verify_token)])
+def run_review_sarif(req: ReviewRequest):
+    report = coordinator.review(req.code, language=req.language)
+    ext = {"python": "py", "javascript": "js", "typescript": "ts"}[req.language]
+    return to_sarif(report["finding_objects"], uri=f"{req.repo}/{req.pr_id}.{ext}")
 
 
 @app.get("/api/v1/reviews")

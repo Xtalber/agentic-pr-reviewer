@@ -73,20 +73,28 @@ class MaintainabilityAgent:
 
 
 class ReviewCoordinator:
-    """Orchestrates all specialized review agents and computes an overall risk score."""
+    """Orchestrates specialized review agents for Python, JavaScript, and TypeScript."""
     def __init__(self):
-        self.agents = [SecurityAgent(), ComplexityAgent(), MaintainabilityAgent()]
+        self.py_agents = [SecurityAgent(), ComplexityAgent(), MaintainabilityAgent()]
 
-    def review(self, code: str) -> dict:
+    def review(self, code: str, language: str = "python") -> dict:
+        from src.js_analyzer import JSTSReviewAgent
+
         all_findings: List[ReviewFinding] = []
-        for agent in self.agents:
-            all_findings.extend(agent.analyze(code))
+        if language in {"javascript", "typescript"}:
+            all_findings.extend(JSTSReviewAgent().analyze(code))
+        else:
+            for agent in self.py_agents:
+                all_findings.extend(agent.analyze(code))
+
         weights = {"CRITICAL": 40, "HIGH": 25, "MEDIUM": 10, "LOW": 3}
         penalty = sum(weights.get(f.severity, 1) for f in all_findings)
         score = max(0, 100 - penalty)
         return {
+            "language": language,
             "quality_score": score,
             "total_findings": len(all_findings),
             "findings": [f.__dict__ for f in all_findings],
+            "finding_objects": all_findings,
             "approved": score >= 70 and not any(f.severity == "CRITICAL" for f in all_findings),
         }
